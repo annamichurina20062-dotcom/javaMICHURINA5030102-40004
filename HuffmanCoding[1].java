@@ -1,19 +1,9 @@
 import java.io.*;
 import java.util.*;
 
-/**
- * Huffman Coding - encode and decode files
- *
- * Usage:
- *   java HuffmanCoding encode <input_file> <output_file>
- *   java HuffmanCoding decode <input_file> <output_file>
- */
 public class HuffmanCoding {
-
-    // ─────────────────────────── Node ───────────────────────────
-
     static class Node implements Comparable<Node> {
-        int symbol;      // byte value (0-255), -1 for internal nodes
+        int symbol;   
         long frequency;
         Node left, right;
 
@@ -39,15 +29,12 @@ public class HuffmanCoding {
         }
     }
 
-    // ─────────────────────── Build tree ──────────────────────────
-
     static Node buildTree(long[] freq) {
         PriorityQueue<Node> pq = new PriorityQueue<>();
         for (int i = 0; i < 256; i++) {
             if (freq[i] > 0) pq.add(new Node(i, freq[i]));
         }
 
-        // Edge case: file with only one unique symbol
         if (pq.size() == 1) {
             Node only = pq.poll();
             pq.add(new Node(only.frequency, only, new Node(only.symbol, 0)));
@@ -61,7 +48,6 @@ public class HuffmanCoding {
         return pq.poll();
     }
 
-    // ──────────────── Generate codes recursively ─────────────────
 
     static void generateCodes(Node node, String code, String[] codes) {
         if (node == null) return;
@@ -73,7 +59,6 @@ public class HuffmanCoding {
         generateCodes(node.right, code + "1", codes);
     }
 
-    // ───────────────────────── ENCODE ────────────────────────────
 
     static void encode(String inputPath, String outputPath) throws IOException {
         byte[] inputBytes = readAllBytes(inputPath);
@@ -81,22 +66,18 @@ public class HuffmanCoding {
             throw new IOException("Input file is empty.");
         }
 
-        // Count frequencies
         long[] freq = new long[256];
         for (byte b : inputBytes) freq[b & 0xFF]++;
 
-        // Build tree and codes
         Node root = buildTree(freq);
         String[] codes = new String[256];
         generateCodes(root, "", codes);
 
-        // Build bit string
         StringBuilder bits = new StringBuilder();
         for (byte b : inputBytes) bits.append(codes[b & 0xFF]);
 
-        // Pack bits into bytes
         int bitLen = bits.length();
-        int extraBits = (8 - bitLen % 8) % 8; // padding at the end
+        int extraBits = (8 - bitLen % 8) % 8;
         for (int i = 0; i < extraBits; i++) bits.append('0');
         byte[] encoded = new byte[bits.length() / 8];
         for (int i = 0; i < encoded.length; i++) {
@@ -107,29 +88,25 @@ public class HuffmanCoding {
             encoded[i] = (byte) val;
         }
 
-        // Write output file
         try (DataOutputStream out = new DataOutputStream(
                 new BufferedOutputStream(new FileOutputStream(outputPath)))) {
 
-            // --- Header: frequency table ---
-            // Count unique symbols
             int unique = 0;
             for (long f : freq) if (f > 0) unique++;
-            out.writeInt(unique);           // [4 bytes] number of unique symbols
+            out.writeInt(unique);          
             for (int i = 0; i < 256; i++) {
                 if (freq[i] > 0) {
-                    out.writeByte(i);       // [1 byte]  symbol
-                    out.writeLong(freq[i]); // [8 bytes] frequency
+                    out.writeByte(i);       
+                    out.writeLong(freq[i]); 
                 }
             }
 
-            // --- Extra bits count (to ignore at end of data) ---
-            out.writeInt(extraBits);        // [4 bytes]
+ 
+            out.writeInt(extraBits);      
 
-            // --- Original length (to verify decode) ---
-            out.writeLong(inputBytes.length); // [8 bytes]
 
-            // --- Encoded data ---
+            out.writeLong(inputBytes.length);
+
             out.write(encoded);
         }
 
@@ -139,7 +116,6 @@ public class HuffmanCoding {
         System.out.printf("Original: %d bytes | Compressed: %d bytes | Ratio: %.2f%%%n",
                 origSize, compSize, 100.0 * compSize / origSize);
 
-        // Print dictionary
         System.out.println("\nDictionary (symbol → code):");
         for (int i = 0; i < 256; i++) {
             if (codes[i] != null) {
@@ -149,13 +125,11 @@ public class HuffmanCoding {
         }
     }
 
-    // ───────────────────────── DECODE ────────────────────────────
 
     static void decode(String inputPath, String outputPath) throws IOException {
         try (DataInputStream in = new DataInputStream(
                 new BufferedInputStream(new FileInputStream(inputPath)))) {
 
-            // Read frequency table
             int unique = in.readInt();
             long[] freq = new long[256];
             for (int i = 0; i < unique; i++) {
@@ -166,13 +140,10 @@ public class HuffmanCoding {
             int extraBits = in.readInt();
             long origLength = in.readLong();
 
-            // Read encoded bytes
             byte[] encoded = in.readAllBytes();
 
-            // Rebuild tree
             Node root = buildTree(freq);
 
-            // Decode bits
             try (FileOutputStream out = new FileOutputStream(outputPath)) {
                 Node current = root;
                 long written = 0;
@@ -197,7 +168,6 @@ public class HuffmanCoding {
         System.out.printf("Output size: %d bytes%n", new File(outputPath).length());
     }
 
-    // ─────────────────────── Utilities ───────────────────────────
 
     static byte[] readAllBytes(String path) throws IOException {
         try (FileInputStream fis = new FileInputStream(path)) {
@@ -205,7 +175,6 @@ public class HuffmanCoding {
         }
     }
 
-    // ──────────────────────────  MAIN  ───────────────────────────
 
     public static void main(String[] args) {
         if (args.length != 3) {
